@@ -21,7 +21,7 @@ This repository demonstrates an end-to-end machine learning workflow: training, 
 4. Run API
    uvicorn src.app.main:app --reload
 5. Predict
-   POST /predict with JSON {"inputs":[...]} or use the included example client.
+   POST /predict with JSON {"inputs":[[5.1,3.5,1.4,0.2]]} for the trained Iris model.
 
 ## Endpoints
 - GET /health — returns service health and model metadata

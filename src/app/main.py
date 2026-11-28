@@ -1,6 +1,6 @@
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
-from typing import List, Any, Dict
+from pydantic import BaseModel, Field, FiniteFloat
+from typing import Annotated, List, Any, Dict
 import joblib
 import os
 import logging
@@ -12,7 +12,9 @@ MODEL_PATH = os.environ.get("MODEL_PATH", "models/model_v1.joblib")
 logger = logging.getLogger("uvicorn.error")
 
 class PredictRequest(BaseModel):
-    inputs: List[Any]
+    inputs: list[Annotated[list[FiniteFloat], Field(min_length=1, max_length=256)]] = Field(
+        min_length=1, max_length=256
+    )
 
 class PredictResponse(BaseModel):
     predictions: List[Any]
@@ -43,5 +45,9 @@ def health():
 def predict(req: PredictRequest):
     if _model is None:
         raise HTTPException(status_code=503, detail="Model not loaded")
-    preds = _model.predict(req.inputs).tolist()
+    width = getattr(_model, "n_features_in_", len(req.inputs[0]))
+    if any(len(row) != width for row in req.inputs):
+        raise HTTPException(status_code=422, detail="Feature count does not match the model")
+    predictions = _model.predict(req.inputs)
+    preds = predictions.tolist() if hasattr(predictions, "tolist") else list(predictions)
     return PredictResponse(predictions=preds, metadata={"model_path": MODEL_PATH})
