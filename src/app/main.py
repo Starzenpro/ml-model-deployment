@@ -4,10 +4,11 @@ from typing import Annotated, List, Any, Dict
 import joblib
 import os
 import logging
-import io
-import json
-from hashlib import sha256
+
+
+
 from pathlib import Path
+from src.registry import Registry, verified_artifact
 from threading import Lock
 from time import perf_counter
 
@@ -64,15 +65,9 @@ def model_metadata():
 def load_model(path: str):
     global _model, _manifest
     _model, _manifest = None, None
-    artifact = Path(path)
-    manifest = json.loads(artifact.with_suffix(".metrics.json").read_text(encoding="utf-8"))
-    artifact_bytes = artifact.read_bytes()
-    if manifest["artifact"] != artifact.name or manifest["sha256"] != sha256(artifact_bytes).hexdigest():
-        raise ValueError("Model artifact checksum mismatch")
-    if not isinstance(manifest["model_version"], str) or not manifest["model_version"]:
-        raise ValueError("Invalid model version")
-    _model = joblib.load(io.BytesIO(artifact_bytes))
-    _manifest = manifest
+    root = os.getenv("MODEL_REGISTRY_DIR")
+    _model, _manifest = Registry(root).active() if root else verified_artifact(Path(path))
+
     return _model
 
 @app.on_event("startup")
