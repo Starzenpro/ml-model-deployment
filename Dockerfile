@@ -14,6 +14,7 @@ COPY . /app
 
 RUN useradd --create-home appuser && chown -R appuser /app
 USER appuser
+RUN python -m src.train --out /app/models/model_v1.joblib
 
 EXPOSE 8080
 CMD ["uvicorn", "src.app.main:app", "--host", "0.0.0.0", "--port", "8080"]

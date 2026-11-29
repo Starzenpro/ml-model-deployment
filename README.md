@@ -38,3 +38,18 @@ This repo demonstrates:
 - Add monitoring (Prometheus + Grafana)
 - Add model registry (MLflow)
 - Add CV-specific conversion and model optimization (TorchScript/ONNX)
+
+## Versioned Iris model
+
+Run python -m src.train --out models/model_v1.joblib to generate a local
+artifact and evaluation manifest. Use a new artifact filename for each
+version, and point MODEL_PATH at the chosen version before startup. Keep
+the artifact and manifest in a trusted, operator-controlled directory.
+The checksum detects a mismatched artifact. It cannot establish provenance
+if an attacker can replace both files.
+
+GET /model/metadata returns the loaded version, evaluation and feature
+schema. POST /predict supports batches and identifies the model version in
+each response. GET /metrics reports per-process request counts and total
+wall-clock latency, including failed prediction requests. These counters
+reset on restart.
