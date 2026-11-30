@@ -81,3 +81,9 @@ Open the API root for the operations dashboard. It reads registry and serving
 versions, evaluation accuracy, request metrics and persisted drift reports.
 The prediction form accepts single rows and batches in the same JSON format
 as the serving API.
+
+The dashboard uses `GET /model/activations` to show promotion and rollback
+events in descending sequence order. The API accepts a limit of 1 to 100.
+Events written before operation labels were introduced remain visible as
+unclassified historical activations. The operator CLI records the operation
+on the next successful promotion or rollback.

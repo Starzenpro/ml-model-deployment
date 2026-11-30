@@ -27,7 +27,9 @@ async function refresh() {
   refreshButton.disabled = true;
   notice.textContent = 'Loading serving and registry data…';
   try {
-    const [health, metrics, versions] = await Promise.all(['/health', '/metrics', '/model/versions'].map(path => request(path)));
+    const [health, metrics, versions, activations] = await Promise.all(
+      ['/health', '/metrics', '/model/versions', '/model/activations'].map(path => request(path)),
+    );
     healthDetails.replaceChildren();
     const latency = metrics.requests ? `${(metrics.latency_seconds_sum * 1000 / metrics.requests).toFixed(1)} ms` : '—';
     for (const [label, value] of Object.entries({
@@ -48,6 +50,9 @@ async function refresh() {
       const accuracy = version.manifest.accuracy;
       return [version.version, version.status, typeof accuracy === 'number' ? `${(accuracy * 100).toFixed(1)}%` : '—'];
     }), 3, 'No model versions are registered.');
+    table('activations', activations.map(event => [
+      event.sequence, event.version, event.operation ?? 'Unclassified historical activation', event.activated_at,
+    ]), 4, 'No activations are recorded.');
     if (health.registry_status === 'available') {
       const reports = await request('/monitoring/drift');
       table('drift', reports.map(report => [
