@@ -73,6 +73,7 @@ class Registry:
                        (version, json.dumps(manifest, sort_keys=True)))
 
     def activate(self, version=None):
+        operation = "rollback" if version is None else "promotion"
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
             if version is None:
@@ -85,8 +86,19 @@ class Registry:
                     raise ValueError("No previous active version")
                 version = row["version"]
             self.load_registered(db, version)
-            db.execute("INSERT INTO activations(version) VALUES (?)", (version,))
+            if "operation" not in {row["name"] for row in db.execute("PRAGMA table_info(activations)")}:
+                db.execute("ALTER TABLE activations ADD COLUMN operation TEXT CHECK (operation IN ('promotion', 'rollback'))")
+            db.execute("INSERT INTO activations(version, operation) VALUES (?, ?)", (version, operation))
             return version
+
+    def activation_history(self, limit):
+        with closing(self.connect_readonly()) as db:
+            columns = {row["name"] for row in db.execute("PRAGMA table_info(activations)")}
+            operation = "operation" if "operation" in columns else "NULL AS operation"
+            return [dict(row) for row in db.execute(
+                f"SELECT sequence, version, activated_at, {operation} FROM activations ORDER BY sequence DESC LIMIT ?",
+                (limit,),
+            )]
 
     def load_registered(self, db, version):
         row = db.execute("SELECT manifest FROM versions WHERE version = ?", (version,)).fetchone()

@@ -136,6 +136,17 @@ def model_versions():
         raise HTTPException(503, "Model registry unavailable") from None
 
 
+@app.get("/model/activations")
+def model_activations(limit: Annotated[int, Query(ge=1, le=100)] = 20):
+    root = os.getenv("MODEL_REGISTRY_DIR")
+    if not root:
+        return []
+    try:
+        return Registry(root).activation_history(limit)
+    except (OSError, sqlite3.Error):
+        raise HTTPException(503, "Model activation history unavailable") from None
+
+
 @app.get("/", include_in_schema=False)
 def dashboard():
     return FileResponse(web / "index.html")
