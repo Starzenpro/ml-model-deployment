@@ -62,3 +62,22 @@ uses OS filesystem permissions. The API loads the active version on startup.
 Restart the serving process to apply a promotion or rollback. Existing
 workers continue to serve the version they loaded. Keep artifact and
 registry writes restricted to the trusted operator.
+
+`GET /health` reports the worker's serving version and the version registered
+active. When they differ, restart that serving generation and check health
+before sending it traffic. Each prediction identifies the version actually used.
+
+Run `python -m src.monitor models model_v1 rows.json WINDOW_START WINDOW_END`
+with an existing registry, a JSON array of feature rows in manifest order,
+and ISO 8601 timestamps with offsets in a completed window.
+`GET /monitoring/drift` reads the latest stored reports. Use the Iris reference
+rows for a normal synthetic run and add 10 to each feature for a shifted run.
+Reports include feature quantiles and two-sample KS distance with a 0.25
+threshold, plus prediction counts and total variation distance with a 0.20
+threshold. The demonstration uses descriptive cutoffs and a 30-row minimum.
+It does not estimate accuracy or other labeled performance metrics.
+
+Open the API root for the operations dashboard. It reads registry and serving
+versions, evaluation accuracy, request metrics and persisted drift reports.
+The prediction form accepts single rows and batches in the same JSON format
+as the serving API.

@@ -1,18 +1,25 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, FiniteFloat
 from typing import Annotated, List, Any, Dict
 import joblib
 import os
 import logging
+import json
+import sqlite3
 
 
 
 from pathlib import Path
 from src.registry import Registry, verified_artifact
+from src.monitor import history
 from threading import Lock
 from time import perf_counter
 
 app = FastAPI(title="ML Model Serving")
+web = Path(__file__).with_name("web")
+app.mount("/assets", StaticFiles(directory=web), name="dashboard_assets")
 
 MODEL_PATH = os.environ.get("MODEL_PATH", "models/model_v1.joblib")
 
@@ -80,7 +87,20 @@ def startup_event():
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "model_loaded": _model is not None, "model_path": MODEL_PATH}
+    serving_version = _manifest["model_version"] if _manifest else None
+    root = os.getenv("MODEL_REGISTRY_DIR")
+    registered_version = None
+    registry_status = "unconfigured"
+    if root:
+        try:
+            registered_version = Registry(root).active_version()
+            registry_status = "available"
+        except (OSError, sqlite3.Error):
+            registry_status = "unavailable"
+    return {"status": "ok", "model_loaded": _model is not None, "model_path": MODEL_PATH,
+            "serving_version": serving_version, "registered_active_version": registered_version,
+            "registry_status": registry_status,
+            "restart_required": registry_status == "available" and serving_version != registered_version}
 
 @app.post("/predict", response_model=PredictResponse)
 def predict(req: PredictRequest):
@@ -92,3 +112,30 @@ def predict(req: PredictRequest):
     predictions = _model.predict(req.inputs)
     preds = predictions.tolist() if hasattr(predictions, "tolist") else list(predictions)
     return PredictResponse(predictions=preds, metadata={"model_path": MODEL_PATH, "model_version": _manifest["model_version"] if _manifest else None})
+
+
+@app.get("/monitoring/drift")
+def drift_history(limit: Annotated[int, Query(ge=1, le=100)] = 20):
+    root = os.getenv("MODEL_REGISTRY_DIR")
+    if not root:
+        raise HTTPException(503, "Model registry unavailable")
+    try:
+        return history(Registry(root), limit)
+    except (OSError, sqlite3.Error):
+        raise HTTPException(503, "Drift history unavailable") from None
+
+
+@app.get("/model/versions")
+def model_versions():
+    root = os.getenv("MODEL_REGISTRY_DIR")
+    if not root:
+        return []
+    try:
+        return [{**row, "manifest": json.loads(row["manifest"])} for row in Registry(root).versions(read_only=True)]
+    except (OSError, sqlite3.Error):
+        raise HTTPException(503, "Model registry unavailable") from None
+
+
+@app.get("/", include_in_schema=False)
+def dashboard():
+    return FileResponse(web / "index.html")
