@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Iris model operations</title>
+<link rel="stylesheet" href="/assets/dashboard.css">
+<script src="/assets/dashboard.js" defer></script>
+<main>
+  <h1>Iris model operations</h1>
+  <button id="refresh">Refresh data</button>
+  <p id="notice" role="status">Loading serving and registry data…</p>
+  <dl id="health"></dl>
+  <section>
+    <h2>Model registry</h2>
+    <p>Lifecycle controls are available through the authorized operator CLI.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Version</th><th>Registry status</th><th>Evaluation accuracy</th></tr></thead>
+      <tbody id="versions"></tbody>
+    </table></div>
+  </section>
+  <section>
+    <h2>Prediction</h2>
+    <form id="predict">
+      <label for="inputs">Feature rows in Iris manifest order</label>
+      <textarea id="inputs" required rows="3">[[5.1, 3.5, 1.4, 0.2]]</textarea>
+      <button>Run prediction</button>
+      <pre id="prediction" role="status"></pre>
+    </form>
+  </section>
+  <section>
+    <h2>Drift history</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Window end</th><th>Version</th><th>Samples</th><th>Feature drift</th>
+        <th>Prediction drift</th><th>Labeled performance</th></tr></thead>
+      <tbody id="drift"></tbody>
+    </table></div>
+  </section>
+</main>
+</html>

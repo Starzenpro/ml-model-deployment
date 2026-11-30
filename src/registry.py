@@ -10,10 +10,13 @@ import re
 import sqlite3
 
 import joblib
+from sklearn.datasets import load_iris
 
 
 def verified_artifact(artifact):
     manifest = json.loads(artifact.with_suffix(".metrics.json").read_text(encoding="utf-8"))
+    if not isinstance(manifest, dict) or manifest.get("model_name") != "iris":
+        raise ValueError("Unsupported model manifest")
     raw = artifact.read_bytes()
     if manifest["artifact"] != artifact.name or manifest["sha256"] != sha256(raw).hexdigest():
         raise ValueError("Model artifact checksum mismatch")
@@ -24,7 +27,9 @@ def verified_artifact(artifact):
     if (not isinstance(features, list)
             or any(not isinstance(feature, str) or not feature.strip() for feature in features)
             or len(set(features)) != len(features)
-            or len(features) != model.n_features_in_):
+            or features != load_iris().feature_names
+            or len(features) != getattr(model, "n_features_in_", None)
+            or not callable(getattr(model, "predict", None))):
         raise ValueError("Invalid feature schema")
     return model, manifest
 
@@ -54,6 +59,7 @@ class Registry:
     def validate(self, version):
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}", version):
             raise ValueError("Invalid model version identifier")
+
         artifact = self.root / f"{version}.joblib"
         if (artifact.resolve().parent != self.root
                 or artifact.with_suffix(".metrics.json").resolve().parent != self.root):
@@ -92,14 +98,24 @@ class Registry:
         return model, manifest
 
     def active(self):
-        with closing(self.connect()) as db:
+        with closing(self.connect_readonly()) as db:
             row = db.execute("SELECT version FROM activations ORDER BY sequence DESC LIMIT 1").fetchone()
             if row is None:
                 raise ValueError("No active model")
             return self.load_registered(db, row["version"])
 
-    def versions(self):
-        with closing(self.connect()) as db:
+    def active_version(self):
+        with closing(self.connect_readonly()) as db:
+            row = db.execute("SELECT version FROM activations ORDER BY sequence DESC LIMIT 1").fetchone()
+            return row["version"] if row else None
+
+    def connect_readonly(self):
+        db = sqlite3.connect((self.root / "registry.sqlite3").as_uri() + "?mode=ro", uri=True)
+        db.row_factory = sqlite3.Row
+        return db
+
+    def versions(self, *, read_only=False):
+        with closing(self.connect_readonly() if read_only else self.connect()) as db:
             return [dict(row) for row in db.execute("""
                 SELECT version, manifest, registered_at,
                     CASE
