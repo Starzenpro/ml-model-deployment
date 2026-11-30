@@ -53,3 +53,12 @@ schema. POST /predict supports batches and identifies the model version in
 each response. GET /metrics reports per-process request counts and total
 wall-clock latency, including failed prediction requests. These counters
 reset on restart.
+
+Set MODEL_REGISTRY_DIR to an operator-controlled directory containing trusted
+Iris artifacts and manifests. Generate a version with python -m src.train --out
+pointing to a .joblib file in that directory. Use python -m src.registry
+with register VERSION, promote VERSION, list or rollback. CLI authorization
+uses OS filesystem permissions. The API loads the active version on startup.
+Restart the serving process to apply a promotion or rollback. Existing
+workers continue to serve the version they loaded. Keep artifact and
+registry writes restricted to the trusted operator.
