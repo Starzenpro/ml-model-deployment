@@ -1,10 +1,14 @@
 # Iris model operations
 
+**[Try the live demo ↗](https://starzenpro.github.io/Starzenpro/#models)** · No sign-in or installation required.
+
+Classify an Iris sample and adjust the monitoring window to see when drift is detected. The browser edition runs in JavaScript with sample data. Follow the local instructions below for the full application.
+
 Train and activate a versioned random forest, send a prediction and inspect drift in the same dashboard. The demo uses scikit-learn’s Iris dataset, a SQLite model registry and a FastAPI worker.
 
 ![Model registry with active version, prediction output and two drift windows](docs/demo.jpg)
 
-## Run the demo
+## Run locally
 
 The launcher creates an isolated registry and removes it when you stop the server. Run these commands from the repository root in a Bash terminal with Python 3.12.
 
