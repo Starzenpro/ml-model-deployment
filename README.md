@@ -1,43 +1,34 @@
-# ML Model Deployment Pipeline (End-to-End)
+# Iris model operations
 
-## Overview
-This repository demonstrates an end-to-end machine learning workflow: training, evaluation, serialization, and production-ready serving using Docker and CI.
+Train and activate a versioned random forest, send a prediction and inspect drift in the same dashboard. The demo uses scikit-learn’s Iris dataset, a SQLite model registry and a FastAPI worker.
 
-## Architecture
-- Training: Python scripts (scikit-learn / PyTorch)
-- Model serialization: joblib (sklearn) or TorchScript / ONNX (CV)
-- API Layer: FastAPI exposing `/predict` and `/health`
-- Containerization: Docker
-- CI/CD: GitHub Actions (lint, tests, build)
-- Model versioning: simple filename conventions or MLflow
+![Model registry with active version, prediction output and two drift windows](docs/demo.jpg)
 
-## Quickstart (local)
-1. Create virtual env
-   python -m venv .venv && source .venv/bin/activate
-2. Install
-   pip install -r requirements.txt
-3. Train & save a model (example)
-   python src/train.py --out models/model_v1.joblib
-4. Run API
-   uvicorn src.app.main:app --reload
-5. Predict
-   POST /predict with JSON {"inputs":[[5.1,3.5,1.4,0.2]]} for the trained Iris model.
+## Run the demo
 
-## Endpoints
-- GET /health — returns service health and model metadata
-- POST /predict — returns model predictions for given inputs
+The launcher creates an isolated registry and removes it when you stop the server. Run these commands from the repository root in a Bash terminal with Python 3.12.
 
-## MLOps Perspective
-This repo demonstrates:
-- Reproducible pipelines (train -> save -> serve)
-- Automated CI for tests & lint
-- Containerized serving for portability
-- Evaluation metrics output for model validation
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python demo.py
+```
 
-## Next steps / improvements
-- Add monitoring (Prometheus + Grafana)
-- Add model registry (MLflow)
-- Add CV-specific conversion and model optimization (TorchScript/ONNX)
+Open the [operations dashboard](http://127.0.0.1:8080). Check that both the registered version and the worker show `model_v1`. Select **Run prediction** with the supplied feature row. The predicted class should be `0`.
+
+## Read the monitoring results
+
+The demo creates two 150-row windows. One uses the reference dataset. The other adds 10 to every feature to exercise the alert path. Compare their feature and prediction drift in **Drift history**. These checks measure distribution changes. They cannot tell you whether a prediction is correct without labels.
+
+The request below uses sepal length, sepal width, petal length and petal width in centimetres.
+
+```bash
+curl -s http://127.0.0.1:8080/predict -H 'Content-Type: application/json' \
+  -d '{"inputs":[[5.1,3.5,1.4,0.2]]}'
+```
+
+Run `python -m pytest -q` for the API, version registry, monitoring and demo tests. Use the persistent setup below to retain models after shutdown.
 
 ## Versioned Iris model
 
