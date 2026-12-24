@@ -1,8 +1,8 @@
 # Iris model operations
 
-**[Try the live demo ↗](https://starzenpro.github.io/Starzenpro/#models)** · No sign-in or installation required.
+**[Open the live Python app ↗](https://starzenpro-ml-platform.streamlit.app/)** · [Instant browser version](https://starzenpro.github.io/Starzenpro/#models)
 
-Classify an Iris sample and adjust the monitoring window to see when drift is detected. The browser edition runs in JavaScript with sample data. Follow the local instructions below for the full application.
+Classify an Iris sample and measure drift against 150 reference observations. The [server app](cloud/streamlit_app.py) runs on Streamlit Community Cloud. If it is asleep, select the wake-up option and allow time for startup. Use sample data only. Temporary state can reset.
 
 Train and activate a versioned random forest, send a prediction and inspect drift in the same dashboard. The demo uses scikit-learn’s Iris dataset, a SQLite model registry and a FastAPI worker.
 
